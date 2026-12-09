@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+
+# Build files
+build/
+dist/
+.next/
+coverage/
+
+# System files
+.DS_Store
+*.log
+
+# Environment variables / Secrets
+.env*
+!.env.example
+
+# AI Studio
+/.aistudio/
+/.gmp_cache/
+
+# Database
+/data/sankalpsetu-persistent-db.json
+
+# Firebase
+/firebase-applet-config.json
+
+# TypeScript
+/tsconfig.tsbuildinfo
