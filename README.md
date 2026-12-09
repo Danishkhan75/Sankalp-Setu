@@ -1,231 +1,477 @@
-# SankalpSetu — All-India Verified Crowdfunding, Medical Care & Blood Donation Platform
+SankalpSetu
+A community-aid platform for crowdfunding, medical support, blood
+donation, and doctor consultations in India.
 
-**Founder & Platform Administrator:** Danish Khan (`khandanish0503@gmail.com`)  
-**Official Helpline:** `1800-889-7265` (24×7 Toll-Free National Aid Desk)  
-**Compliance & Tax Registration:** Section 80G Certified (`80G-SANKALP-2026-IND`) • NITI Aayog NGO DARPAN Verified • NMC-IMR Connected
+SankalpSetu brings donors, beneficiaries, NGOs, doctors, hospitals, and
+blood banks together through campaign management, donation tracking,
+verification workflows, and support services.
+Project status: This README summarizes the capabilities and
+architecture documented in this repository. Verify registrations,
+provider integrations, approvals, and compliance claims before
+presenting them as independently certified or production-ready.
 
----
+Table of Contents
+- Overview
+- Features
+- User Roles
+- Platform Workflow
+- Architecture
+- Technology Stack
+- Database
+- API Overview
+- Getting Started
+- Environment Variables
+- Commands
+- Deployment
+- Security
+- Testing
+- Project Structure
+- Roadmap
+Overview
+SankalpSetu is designed to make community support easier to discover,
+coordinate, and track. It combines crowdfunding campaigns, medical
+support, blood donation coordination, NGO partnerships, donation
+records, receipts, and administrative review in one platform.
 
-## 1. Executive Overview
+The repository currently documents a React/Vite frontend, a
+Next.js App Router API layer, and a legacy Express service that
+remains necessary for routes not yet migrated to Next.js.
+Features
+Campaigns and support models
+Campaigns describe a beneficiary's need, target amount, progress, and
+support policy. The documented models are:
+1. Pure donation: no repayment expected.
+2. Divided social return: principal is returned in monthly or
+   yearly instalments without interest.
+3. Partial return: part of the contribution is a grant and the
+   remainder is returned over an agreed period.
+Terms must be clearly disclosed and reviewed before enabling real-money
+transactions.
+Identity and campaign verification
+The documented workflow includes government-ID upload and server-side
+image/PDF inspection using Gemini Vision/OCR. A verification endpoint
+issues a token used in campaign submission.
 
-**SankalpSetu** is a full-stack, audit-grade humanitarian aid, medical crowdfunding, blood donation, and doctor consultation platform engineered for India. It bridges verified donors, patients, NGOs, blood banks, and National Medical Commission (NMC) registered doctors under a single transparent ledger.
+Note: OCR and format checks alone are not authoritative identity
+verification. Only claim government verification when an approved
+official process or provider confirms it.
+Medical and doctor support
+The platform includes doctor listing and a verification workflow
+referencing the National Medical Commission Indian Medical Register and
+state medical council registries. Consultation-related workflows are
+also documented.
 
-Unlike conventional crowdfunding portals, SankalpSetu enforces:
-1. **Mandatory Official Government Identity KYC + Gemini Vision/OCR Verification** before any fundraising request can be submitted.
-2. **Real-Time Online NMC-IMR Doctor Registry Verification** against the official National Medical Commission API (`nmc.org.in`).
-3. **Three Structured Support & Return Models** (*0% Pure Donation*, *Yearly/Monthly Divided Return*, and *50% Partial Return*).
-4. **An Ultra-Fast Multimodal AI, Medical & Live Google Search Assistant** with Speech-to-Text, Document/Prescription OCR, Live Camera Capture, and real-time PubMed/Wikipedia/Google grounding.
+AI-generated medical information is informational and must not replace a
+qualified clinician or emergency care.
+Multimodal AI assistant
+Documented capabilities include platform guidance, medical/public-health
+information, live search enrichment, document/image attachments,
+speech-to-text, and OCR-oriented workflows. Availability depends on
+configured providers and credentials.
+NGO partner hub
+NGO-facing workflows support partner information, campaign coordination,
+and institutional fundraising visibility. Verify partner credentials
+before representing an organization as officially verified.
+Donations, payments, and receipts
+The payment workflow is documented around Razorpay order creation,
+server-side payment verification, webhook handling, and donation ledger
+updates. Exports include PDF, Excel, and printable HTML.
 
----
+Live payments require valid merchant credentials, webhook configuration,
+production testing, and compliance review.
+Admin dashboard
+Administrative workflows include campaign moderation, user and
+organization management, audit records, donation/refund operations, and
+archive/restore functionality.
+Exports
+- PDF receipts and reports using jspdf and jspdf-autotable.
+- Excel exports using xlsx / SheetJS.
+- Printable HTML.
+- Consolidated annual donation statements, subject to eligibility and
+  correct tax configuration.
+User Roles
+  Role                                Responsibilities
+  Admin                           Platform oversight, moderation,
+user/organization management, audit
+review
 
-## 2. Core Platform Features
+  Donor                           Discover campaigns, contribute,
+track donations, access receipts
 
-### 2.1 Three Support & Return Categories
-Every fundraiser and donor can select one of three transparent financial models:
-1. **Category 1 — Pure Donator (0% Return — No Tax, Pure Seva):**
-   - `100%` of the contribution goes directly to the beneficiary with `0%` repayment obligation and `0%` platform tax.
-   - Eligible for immediate **Section 80G Income Tax Deduction Receipts**.
-2. **Category 2 — Yearly / Monthly Divided Return (100% Interest-Free Social Return):**
-   - The beneficiary pledges to return `100%` of the principal amount at `0%` interest after recovery, divided equally across `N` years (`Amount ÷ N` per year, `Amount ÷ (N × 12)` per month) to recycle funds for future patients.
-3. **Category 3 — 50% Return Money (Half Grant + Half Community Return):**
-   - `50%` of the raised amount is a permanent non-repayable grant, while the remaining `50%` is returned over `N` years at `0%` interest (`50% ÷ N` per year).
+  NGO Partner                     Coordinate organization campaigns
+and partner activities
 
----
+  Doctor                          Manage doctor profile and
+consultation workflows
+Hospital / Blood Bank           Coordinate blood availability and
+hospital-related support
+Protected actions must be authorized on the server. Hiding a button in
+the UI is not access control.
+Platform Workflow
+```mermaid
+flowchart TD
+    A[Visitor opens SankalpSetu] --> B[Explore campaigns and support services]
+    B --> C{Choose an action}
+    C --> D[Sign up or sign in]
+    D --> E[Server authenticates user and checks role]
+    E --> F{Select workflow}
+    F --> G[Create or review campaign]
+    F --> H[Make a donation]
+    F --> I[Find doctor or blood support]
+    G --> J[Verification and admin review]
+    H --> K[Payment provider verification]
+    I --> L[Consultation or coordination]
+    J --> M[Campaign status and updates]
+    K --> N[Donation ledger and receipt]
+    L --> O[Service record]
+    M --> P[User dashboard]
+    N --> P
+    O --> P
+```
+Donation lifecycle
+```mermaid
+sequenceDiagram
+    actor Donor
+    participant UI as React Frontend
+    participant API as Backend API
+    participant Pay as Payment Provider
+    participant DB as PostgreSQL
 
-### 2.2 Mandatory 6-Portal Government Identity KYC & Server-Side Gemini Vision/OCR Hook
-No user can submit a Quick Aid Request (e.g., `₹10,000`) or Launch a Campaign without first uploading and verifying an authentic Government of India identity document:
+    Donor->>UI: Select campaign and amount
+    UI->>API: Request payment order
+    API->>Pay: Create order
+    Pay-->>API: Return order details
+    API-->>UI: Return checkout details
+    Donor->>Pay: Complete payment
+    Pay-->>UI: Payment result
+    UI->>API: Submit payment proof
+    API->>API: Verify amount, currency and signature
+    API->>DB: Record verified donation
+    API-->>UI: Return donation status
+```
+A donation should only be marked successful after server-side
+verification. A frontend success message is not proof of payment.
+Architecture
+System architecture
+```mermaid
+flowchart TB
+    User[Visitors and signed-in users] --> Browser[Web browser]
+    Browser --> Frontend[React 19 + TypeScript + Vite]
+    Frontend --> Next[Next.js App Router API handlers]
+    Frontend --> Express[Legacy Express API]
+    Next --> ORM[Drizzle ORM / repository]
+    Express --> ORM
+    ORM --> DB[(PostgreSQL)]
+    Next --> Bridge[LEGACY_API_URL forwarding]
+    Bridge --> Express
+    Next --> AI[Google Gemini services]
+    Express --> AI
+    Next --> Payment[Razorpay]
+    Express --> Payment
+    Express --> Registry[NMC / State Council sources]
+    AI --> Search[External search and knowledge sources]
+```
+Backend migration status
+- React/Vite remains the primary frontend.
+- Native Next.js API handlers implement a subset of routes.
+- Legacy Express still handles important routes that have not been
+  migrated.
+- LEGACY_API_URL forwards supported, unported requests to Express.
+- The Vite development server proxies /api and /auth to the local
+  backend.
+- The Express service should not be removed until remaining routes and
+  shared state have native implementations and parity tests.
+Production deployment topology
+```mermaid
+flowchart LR
+    Client[User browser] --> Web[Frontend hosting]
+    Web --> NextAPI[Next.js API deployment]
+    Web --> LegacyAPI[Express API deployment]
+    NextAPI --> DB[(Hosted PostgreSQL)]
+    LegacyAPI --> DB
+    NextAPI --> Providers[AI and payment providers]
+    LegacyAPI --> Providers
+```
+A Vercel deployment of the Next.js application does not
+automatically deploy a separate Express process or make a PostgreSQL
+database running on a personal laptop publicly accessible. Deploy
+required services separately and configure their production URLs.
+Technology Stack
+  Layer                   Technology              Purpose
+  Frontend                React 19, TypeScript,   User interface and
+Vite                    dashboards
 
-| ID Type | Validation Algorithm | Official Government Portal |
-| :--- | :--- | :--- |
-| **UIDAI Aadhaar Card** | 12-digit format + Verhoeff Checksum + Non-dummy check | `https://myaadhaar.uidai.gov.in/verifyAadhaar` |
-| **Income Tax PAN Card** | `^[A-Z]{5}[0-9]{4}[A-Z]{1}$` (4th char entity check) | `https://eportal.incometax.gov.in/iec/foservices/#/pre-login/verifyYourPAN` |
-| **Parivahan Driving Licence** | `^[A-Z]{2}[0-9]{2}[0-9]{4}[0-9]{7}$` (Valid State RTO prefix) | `https://parivahan.gov.in/rcdlstatus/` |
-| **ECI Voter ID (EPIC)** | `^[A-Z]{3}[0-9]{7}$` | `https://voters.eci.gov.in/` |
-| **Passport Seva (MEA)** | `^[A-PR-WY][1-9][0-9]{6}$` | `https://portal2.passportindia.gov.in/` |
-| **NFSA Ration Card** | 10–12 Alphanumeric State/NFSA code | `https://nfsa.gov.in/` |
+  Styling                 Tailwind CSS 4          Responsive styling
 
-- **Server-Side Gemini Vision/OCR Verification (`/api/verify/government-id`)**:
-  - Uses `gemini-3.8-flash` Vision/OCR to inspect the uploaded ID card image/PDF, extract the printed ID number and holder name, reject blank/cartoon/selfie/dummy uploads (`123456789012`, `ABCDE1234F`), and issue a cryptographic HMAC-signed `verificationToken` (`GOV-KYC-...`) required by `POST /api/campaigns`.
+  Backend/API             Node.js, Next.js App    Native API handlers and
+Router, TypeScript      server workflows
 
----
+  Legacy backend          Express                 Existing API routes and
+WebSocket-dependent
+functionality during
+migration
 
-### 2.3 Live Online NMC-IMR Doctor Verification (`/api/doctors/verify-nmc`)
-- Connects directly to the **National Medical Commission (NMC) Indian Medical Register (IMR)** public endpoint (`https://www.nmc.org.in/MCIRest/open/getDataFromService?service=searchDoctor`) alongside verified State Medical Council registries (`DMC`, `MMC`, `KMC`, `TNMC`, `UPMC`, `APMC`, `WBMC`, `GMC`, `PMC`, `RMC`).
-- Rejects dummy names (`test`, `xyz`, `dummy`) and sequential registration numbers (`1234`, `0000`) while approving genuine registered doctors (such as **Dr. Rinchin Dorjee Khrime — `APMC/R/0530`**, **Dr. Randeep Guleria — `DMC/R/04892`**, **Dr. Devi Prasad Shetty — `KMC-31894`**).
-- Patients can book video/in-person consultations (`₹300` subsidized fee) and download official Consultation Receipts.
+  Database                PostgreSQL              Persistent application
+data
 
----
+  ORM                     Drizzle ORM             Database schema and
+queries
 
-### 2.4 Ultra-Fast Multimodal AI, Medical & Live Google Search Chatbot
-Located both on the main dashboard (`InBuiltWebsiteMedicalChatbot.tsx`) and as a persistent floating assistant:
-- **Sub-15ms Instant Client Intelligence + Sub-Second Server Enrichment (`POST /api/chatbot`)**:
-  - Powered by an 18-domain Clinical & Public Health Knowledge Index (Fever/Paracetamol, Dengue/Malaria/Typhoid, Cardiac/ACS, Diabetes/Hypertension, Pediatrics/ORS, Women's Health, Respiratory/Asthma, Gastroenterology, Nephrology/Renal, Oncology, Post-Op Care, Diagnostic Lab Panels, **Emergency First Aid & Stroke BE-FAST/CPR/Snakebite**, **Ayushman Bharat PM-JAY & Jan Aushadhi**, **Neurology/Migraine/Seizures**, **Orthopedics & Vitamin D3/B12**, **Dermatology/Allergy**, and **Mental Health Tele-MANAS 14416**) plus `gemini-3.8-flash` (`ThinkingLevel.LOW`), live NCBI PubMed, Wikipedia, and Google Search grounding.
-- **4 Intelligence Modes (`Max ⌄`)**:
-  1. **Max**: All-in-One Website Guide + Clinical Medical AI + Live Google Search
-  2. **Google Search**: Live Web, News, Hospitals & Government Schemes
-  3. **Medical AI**: Symptoms, Lab Reports, Prescriptions, Blood Compatibility & NMC Doctors
-  4. **Website Guide**: Step-by-Step SankalpSetu Operations, KYC, 3 Return Categories & Receipts
-- **Multimodal Attachment (`⊕`) & Voice (`🎤`)**:
-  - Upload medical reports/IDs (`.pdf`, `.png`, `.jpg`, `.svg`), capture a live webcam photo, load a sample AIIMS/NMC prescription, or dictate queries via **Web Speech API + Gemini Speech-to-Text (`POST /api/chatbot/transcribe`)**.
+  AI and vision           Google Gen AI SDK /     OCR, assistant,
+Gemini                  transcription, image
+workflows
 
----
+  Payments                Razorpay                Payment orders and
+verification
 
-### 2.5 Hero Section Banner Studio with 3 Creation Modes
-Users and Admins adding a new Hero Banner have 3 built-in visual creation options:
-1. **Upload from Computer** (local image file picker)
-2. **Take Live Photo** (HTML5 `getUserMedia` camera capture modal)
-3. **Generate from In-Built Qwen AI** (`POST /api/ai/generate-banner` — generates bespoke humanitarian & medical campaign banners on demand)
+  Authentication          Firebase integration    Authentication
+and server-side auth    workflows
+utilities               
 
----
+  Exports                 jsPDF, jsPDF-AutoTable, PDF and spreadsheet
+SheetJS                 exports
+Testing                 Node.js node:test,    Unit and browser
+Playwright CLI          verification
+Confirm exact dependency versions in package.json and the lockfile.
+Database
+The documented schema is in src/db/schema.ts.
+  Table                               Purpose
+  users                             User identity, email, role,
+creation time
 
-### 2.6 Verified NGO Partner Hub & Government NGO Directory
-- **NGO Partner Dashboard (`RoleDashboards.tsx`)**: Displays collective fundraising metrics, 80G utilization, active campaign outreach, and allows instant connection with NITI Aayog NGO DARPAN & Government-verified NGOs (Goonj, Smile Foundation, HelpAge India, Akshaya Patra, GiveIndia, CRY).
+  organizations                     NGO/organization details and
+verification status
 
----
+  campaigns                         Campaign details, target, progress,
+status, support policy
 
-### 2.7 Multi-Format Receipt & Consolidated 80G Tax Certificate Exports
-Every donation, medical consultation, and blood pledge supports instant client-side export in:
-- **PDF Document (`.pdf`)** — Powered by `jspdf` & `jspdf-autotable`
-- **Excel Spreadsheet (`.xlsx`)** — Powered by `xlsx` (SheetJS)
-- **Standalone Printable HTML (`.html`)**
-- **Consolidated Annual 80G Tax Certificate PDF** — Aggregates all user donations for the financial year with `50%` Section 80G tax deduction calculation, PAN verification, and QR audit hash.
+  donations                         Donor, amount, payment status,
+receipt references
 
----
+  campaign_updates                  Campaign progress updates and media
+references
+audit_logs                        Administrative and
+security-relevant activity
+The repository also documents repayment-plan and admin recycle-bin
+functionality. Check the current schema and migrations before relying on
+specific fields in production.
+API Overview
+The following routes are documented in the project. Actual availability
+depends on whether each route is implemented in Next.js or still
+requires Express.
+  Method                  Endpoint                        Purpose
+  GET                   /api/campaigns                List campaigns
 
-### 2.8 5-Role Access Control (RBAC)
-1. **Admin (`khandanish0503@gmail.com` — Danish Khan)**: Full platform oversight, campaign approval/deletion, KYC audit logs, doctor registry management, and 1-click refund processing.
-2. **Donor**: Contribute via UPI/Card/NetBanking, track impact, and download 80G tax certificates.
-3. **NGO Partner**: Manage institutional campaigns, CSR matching, and NGO DARPAN partnerships.
-4. **Medical Doctor**: Manage NMC-verified consultations and endorse medical urgency cases.
-5. **Hospital / Blood Bank**: Coordinate emergency blood units (`A+`, `A-`, `B+`, `B-`, `AB+`, `AB-`, `O+`, `O-`) and trauma referrals.
+  GET                   /api/campaigns/:slug          Campaign details
 
-### 2.9 Verified Donations, Monthly Plans & Recovery
-- Donations are created as Razorpay orders or single-use fixed-amount UPI QR codes. The ledger updates only after server-side Razorpay status, INR currency, amount, and (for Checkout) signature verification pass.
-- Each payment attempt has its own idempotency key, so users may contribute repeatedly. Active pending payments reserve campaign capacity; amounts above the remaining target are rejected until an administrator raises the goal.
-- Monthly repayment plans store the selected due day (1–28) with each donation. Campaigns close when the target is reached and can be reopened by an administrator increasing the goal.
-- Chat history is bounded and stored in `sessionStorage` for the current browser session; attachment data is not persisted. The Google Map mounts only after the user opens the hospital map navigation.
-- Admin deletions are archived in the PostgreSQL recycle bin. The Undo toast is available for 10 seconds; administrators can restore archived items later from the Admin Recycle Bin.
+  GET                   /api/campaigns/:id/stats      Campaign statistics
 
-**Payment setup:** Configure `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` in the server environment, enable Razorpay UPI QR Codes for the merchant account, then run `npm run db:migrate-auth` to apply the ordered SQL migrations. Test credentials and test-mode QR codes are for development only; Razorpay documents that test QR codes may be short-lived and not scannable.
+  POST                  /api/campaigns                Create campaign / aid
+request
 
----
+  GET                   /api/doctors                  List doctors
 
-## 3. Technology Stack & Architecture
+  POST                  /api/doctors/verify-nmc       Doctor verification
+workflow
 
-| Layer | Technology | Purpose |
-| :--- | :--- | :--- |
-| **Frontend** | React 19, TypeScript, Vite 6, Tailwind CSS 4 | Responsive UI, dark/light mode, real-time dashboards |
-| **Backend** | Node.js, Next.js App Router, TypeScript | REST handlers and services; legacy Express remains during staged parity migration |
-| **Database** | PostgreSQL + Drizzle ORM | Ordered SQL migrations manage auth, per-donation repayment plans, and the admin recycle bin |
-| **AI & Vision** | `@google/genai` (`gemini-3.8-flash`, `gemini-3.5-transcribe`, `gemini-3.1-flash-image-preview`) | Government ID Vision/OCR KYC, Multimodal Chatbot, Speech-to-Text, Banner Generation |
-| **Document Export** | `jspdf`, `jspdf-autotable`, `xlsx` | Official 80G PDF receipts, consolidated tax statements, Excel ledgers |
-| **Testing** | Node.js built-in test runner (`node:test`) + Playwright CLI | 31+ unit & compliance tests + multi-viewport browser verification |
+  GET                   /api/blood-donations          List blood donation
+records
 
----
+  GET                   /api/auth/me                  Current user
 
-## 4. Database Schema (`src/db/schema.ts`)
+  POST                  /api/auth/login               Sign in
 
-1. **`users`**: `id`, `firebaseUid`, `email`, `name`, `role` (`donor` | `ngo` | `admin` | `doctor` | `hospital`), `createdAt`
-2. **`organizations`**: `id`, `ownerId`, `name`, `registrationNumber` (NGO DARPAN / CSR-1), `panNumber`, `is80gEligible`, `verified`, `verificationStatus`, `verificationNotes`
-3. **`campaigns`**: `id`, `organizationId`, `title`, `slug`, `story`, `category`, `urgencyScore`, `targetAmount`, `raisedAmount`, `donorCount`, `status`, `verifiedByAdmin`, `beneficiaryName`, `hospitalName`, `returnPolicy`, `returnYears`, `govIdType`, `govIdNumber`, `govIdVerified`
-4. **`donations`**: `id`, `campaignId`, `donorUserId`, `donorName`, `donorEmail`, `donorPan`, `amount`, `tipAmount`, `paymentProvider`, `paymentOrderId`, `paymentStatus`, `receiptNumber`, `isAnonymous`
-5. **`campaign_updates`**: `id`, `campaignId`, `title`, `content`, `mediaUrl`, `createdAt`
-6. **`audit_logs`**: `id`, `actorUserId`, `action`, `targetType`, `targetId`, `metadata`, `createdAt`
+  POST                  /api/auth/signup              Sign up
 
----
+  POST                  /api/auth/logout              Sign out
 
-## 5. API Backend Migration
+  GET                   /api/rbac/policy              Role policy
 
-The React/Vite application remains the frontend. The standalone Next.js backend is served on
-port `3001`; Vite proxies `/api/*` to it. Native Next.js handlers are implemented for:
+  GET / POST          /api/donations                Read or create donation
+records
 
-- `GET /api/campaigns`, `GET /api/campaigns/:slug`, and `GET /api/campaigns/:id/stats`
-- `GET /api/doctors`, `GET /api/blood-donations`
-- `GET /api/auth/me`, `POST /api/auth/login`, `/api/auth/signup`, `/api/auth/social`, `/api/auth/firebase`
-- `GET /api/auth/oauth/url`, `POST /api/auth/logout`, `GET /auth/callback`
-- `GET /api/rbac/policy`
-- `GET /api/admin/users`, `DELETE /api/admin/users/:email`
-- `GET|POST /api/donations`, `GET /api/donations/me`, `POST /api/donations/create-order`
-- `POST /api/payments/webhook`, `DELETE /api/donations/:id`
-- `POST|PATCH /api/admin/donations/:id/refund`
+  POST                  /api/donations/create-order   Create payment order
 
-Native handlers run in Next.js regardless of legacy configuration. Other REST methods and
-paths are forwarded only when `LEGACY_API_URL` is explicitly configured; otherwise they
-return `501` until migrated. The Next.js custom Node server also hosts the Gemini Live
-WebSocket at `/api/live`. Express remains available during the staged migration for the
-unported routes. Configure `LEGACY_API_URL=http://127.0.0.1:3000` when using
-`backend:dev` alongside the legacy server.
+  POST                  /api/payments/webhook         Payment webhook
 
-The Express bridge is still required for: Turnstile verification; campaign create/update,
-approval, delete, and outreach; doctor create/update/delete and NMC verification; blood
-donation create/delete; hospital registration; NGO listing/connection; admin overview,
-organization management/verification, audit logs, hero slides, verification uploads, and
-email-notification operations; Gemini chat/search/maps/transcription/image generation,
-Hugging Face image generation, government-ID verification, medical evidence lookup, and
-the medical chatbot/transcription endpoints. Do not cut over or remove Express until these
-routes and their cross-feature state have native Next.js implementations and parity tests.
+  POST                  /api/chatbot                  AI assistant
 
-Both backends use the existing Drizzle schema/repository and retain its snapshot and
-in-memory fallback behavior. PostgreSQL is attempted only when `SQL_HOST`, `SQL_USER`, and
-`SQL_DB_NAME` are configured; otherwise the existing snapshot/in-memory fallback is used.
-No database migrations, schema changes, or production database access are part of this migration.
-
-## 6. Key API Endpoints
-
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| `POST` | `/api/auth/login` | Authenticate user & issue JWT token (`khandanish0503@gmail.com` → Admin) |
-| `GET` | `/api/campaigns` | List all verified campaigns with live progress & return policy |
-| `POST` | `/api/campaigns` | Create campaign / Quick Aid request (Enforces mandatory `govIdVerificationToken`) |
-| `POST` | `/api/verify-government-id` | Server-side Gemini Vision/OCR + 6-Portal Government ID KYC hook |
-| `POST` | `/api/doctors/verify-nmc` | Real-time online NMC-IMR & State Medical Council doctor verification |
-| `GET` | `/api/doctors` | List NMC-IMR verified doctors available for consultation |
-| `POST` | `/api/donations/create-order` | Create donation order & generate official 80G receipt |
-| `POST` | `/api/chatbot` | Ultra-fast multimodal AI, Medical & Live Google Search assistant |
-| `POST` | `/api/chatbot/transcribe` | Server-side Gemini audio Speech-to-Text transcription |
-| `POST` | `/api/hf/generate-image` | In-built Qwen AI / Gemini image generator for hero & campaign banners |
-| `GET` | `/api/ngos/government-verified` | List Government & NITI Aayog DARPAN verified partner NGOs |
-
----
-
-## 7. Local Setup & Commands
-
-```bash
-# 1. Install dependencies
+  POST                  /api/chatbot/transcribe       Audio transcription
+POST                  /api/verify/government-id     ID document inspection
+workflow
+Some routes remain Express-only. The Next.js bridge returns 501 for
+unported routes when LEGACY_API_URL is not configured. Check the route
+handlers and server configuration before deployment.
+Getting Started
+Prerequisites
+- Node.js version compatible with the repository.
+- npm.
+- PostgreSQL for persistent database use.
+- Provider accounts and credentials for the features you enable.
+1. Clone the repository
+git clone https://github.com/Danishkhan75/Sankalp-Setu.git
+cd Sankalp-Setu
+2. Install dependencies
 npm install
-
-# 2. Configure environment variables (.env)
+3. Configure environment
 cp .env.example .env
-# Configure server secrets in .env (never expose them as VITE_* variables).
-# Set VITE_FIREBASE_* web settings and VITE_GOOGLE_CLIENT_ID from your Firebase project.
-# For Firebase Admin, use Application Default Credentials and optionally FIREBASE_PROJECT_ID.
-
-# 3. Existing integrated Express + Vite server (legacy backend and WebSocket)
+On Windows PowerShell:
+Copy-Item .env.example .env
+Add values required by your enabled services. Never commit .env.
+4. Start the integrated development server
 npm run dev
-
-# Or run the new stack in separate terminals:
+5. Or run services separately
+In separate terminals:
 npm run backend:dev
 npm run frontend:dev
-# Set LEGACY_API_URL=http://127.0.0.1:3000 to forward not-yet-migrated API routes:
-npm run legacy:dev
+If Next.js must forward unported routes to legacy Express, set
+LEGACY_API_URL to the Express server's reachable address and port.
+Environment Variables
+Exact names depend on what the current code reads. The project
+documentation references:
+  Variable                            Purpose
+  SQL_HOST, SQL_USER,             SQL connection fields used by the
+SQL_DB_NAME                       documented database configuration
 
-# 4. Run unit & verification test suite
+  LEGACY_API_URL                    Express URL for forwarding unported
+routes
+
+  JWT_SECRET                        Server-side token signing secret
+
+  ADMIN_LOGIN_PASSWORD              Admin login configuration, if used
+by the current auth flow
+
+  PAYMENT_WEBHOOK_SECRET            Payment webhook verification
+
+  RAZORPAY_KEY_ID                   Razorpay server configuration
+
+  RAZORPAY_KEY_SECRET               Razorpay server secret
+
+  VITE_FIREBASE_*                   Firebase browser configuration
+
+  VITE_GOOGLE_CLIENT_ID             Google sign-in client configuration
+Gemini / Google AI key              Server-side AI features; use the
+exact variable name referenced in
+code
+Security rules
+- Never commit secrets, private keys, database passwords, or
+  service-account JSON.
+- Never expose server secrets through VITE_* variables.
+- Use VITE_* only for values intentionally exposed to the browser.
+- Configure production variables in the hosting provider's environment
+  settings.
+- Rotate credentials that may have been committed or exposed.
+- Use separate development and production credentials.
+Commands
+  Command                     Description
+  npm run dev               Integrated development server
+npm run frontend:dev      Vite frontend
+npm run backend:dev       Next.js backend
+npm run legacy:dev        Legacy Express server
+npm run build             Vite frontend build
+npm run backend:build     Next.js build
+npm run backend:start     Start Next.js backend in production mode
+npm run lint              Configured type-generation and TypeScript checks
+npm run db:migrate-auth   Apply documented auth migrations
+
+Check package.json if scripts have changed.
+Deployment
+Frontend
+The repository's primary UI is React/Vite. A Vite deployment typically
+uses:
+- Build command: npm run build
+- Output directory: dist
+If the Next.js wrapper route in src/app is intentionally used to serve
+the React application, verify that the Next.js build imports the global
+CSS and that Tailwind/PostCSS is configured for Next.js. The Vite
+Tailwind plugin is not automatically executed by next build.
+Next.js API
+The documented package script is:
+npm run backend:build
+This maps to next build.
+Express API
+The legacy Express API is a separate service/process. Deploy it to a
+Node.js hosting environment that supports the required server and
+WebSocket functionality. Configure LEGACY_API_URL in the Next.js
+environment to point to that deployed service.
+Database
+Do not use a PostgreSQL server running only on a personal laptop as the
+production database. Use a hosted PostgreSQL service, apply the required
+migrations, and configure credentials and network access securely.
+Production checklist
+- Confirm every frontend API request reaches the correct deployed
+  backend.
+- Verify all required Express routes are available.
+- Configure CORS, cookies, trusted origins, and HTTPS.
+- Configure payment webhooks and verify signatures server-side.
+- Test sign-up, sign-in, campaign creation, donations, refunds,
+  receipts, and admin permissions.
+- Confirm database backups, monitoring, and error logging.
+- Complete security and compliance reviews before accepting real users
+  or payments.
+Security
+- Enforce authorization on the server for every protected route.
+- Validate and sanitize user input.
+- Verify payment signatures and webhook events server-side.
+- Restrict access to identity documents and medical information.
+- Avoid logging passwords, tokens, payment secrets, or sensitive
+  personal data.
+- Use rate limits and abuse protection for authentication, uploads,
+  and AI endpoints.
+- Apply least-privilege access to database and provider credentials.
+- Obtain appropriate consent before processing identity, health, or
+  payment data.
+- Do not treat AI OCR output as authoritative identity verification.
+Testing
+Example unit test:
 npx tsx --test src/utils/donationLogic.test.ts
-
-# 5. Typecheck and build the frontend
+Run configured checks and builds:
 npm run lint
 npm run build
-```
-
-`npm run backend:build` builds Next.js and `npm run backend:start` starts it. Before
-production use, set unique `JWT_SECRET`, `ADMIN_LOGIN_PASSWORD`, and
-`PAYMENT_WEBHOOK_SECRET` values; set AI/provider keys only in the server environment.
-Firebase web settings are loaded from `VITE_FIREBASE_*` variables, while the Admin SDK
-uses Application Default Credentials (and optional `FIREBASE_PROJECT_ID`). Keep the
-local `firebase-applet-config.json` and runtime database snapshot out of Git.
-Previously embedded credentials were removed: rotate any credentials that may have been
-exposed, and expect existing JWT cookies to require re-authentication after `JWT_SECRET`
-changes.
-#   S a n k a l p - S e t u  
- #   S a n k a l p - S e t u  
- 
+npm run backend:build
+Use a non-production database and payment-provider test credentials for
+integration testing.
+Project Structure
+Sankalp-Setu/
+├── src/
+│   ├── app/                 # Next.js App Router pages and API routes
+│   ├── backend/             # Backend server code
+│   ├── components/          # React UI components
+│   ├── db/                  # Drizzle schema and database access
+│   ├── utils/               # Shared utilities and tests
+│   ├── App.tsx              # Main React application
+│   ├── main.tsx             # Vite frontend entry point
+│   └── index.css            # Global styles and Tailwind import
+├── scripts/                 # Database and admin scripts
+├── server.ts                # Integrated / legacy server entry
+├── vite.config.ts           # Vite and development proxy configuration
+├── next.config.mjs          # Next.js configuration
+├── package.json             # Scripts and dependencies
+└── README.md
+The exact directory contents may evolve; use the repository as the
+source of truth.
+Roadmap
+- Complete migration of remaining Express endpoints to Next.js with
+  route-parity tests.
+- Add end-to-end tests for each user role and critical payment
+  journeys.
+- Add structured logs, metrics, tracing, and alerting.
+- Add automated database backups and tested recovery procedures.
+- Strengthen document access controls, retention policies, and consent
+  workflows.
+- Add CI checks for linting, tests, and builds.
+- Document API request/response schemas with OpenAPI.
+- Create operational runbooks for payment failures, verification
+  failures, and service outages.
+Contributing
+1. Create a feature branch.
+2. Make a focused change.
+3. Run relevant tests and builds.
+4. Update documentation when behavior or configuration changes.
+5. Open a pull request with a clear description and test notes.
+License
+No license information was provided. Add a LICENSE file and update
+this section before permitting reuse or redistribution.
+Maintainer: Danish Khan
+Repository:
+Danishkhan75/Sankalp-Setu
